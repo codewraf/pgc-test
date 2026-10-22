@@ -1,0 +1,124 @@
+import React from "react";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { ProtectedRoute } from "./ProtectedRoute";
+import { FarmSelectionProvider } from "../context/FarmSelectionProvider";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+
+import FarmerLoginPage from "../pages/auth/FarmerLoginPage";
+import FarmerOnboardingPage from "../pages/auth/FarmerOnboardingPage";
+import OfficerLoginPage from "../pages/auth/OfficerLoginPage";
+import FarmerDashboardPage from "../pages/farmer/FarmerDashboardPage";
+import FarmerChatPage from "../pages/farmer/FarmerChatPage";
+import FarmerObservationPage from "../pages/farmer/FarmerObservationPage";
+import FarmerDisasterReportPage from "../pages/farmer/FarmerDisasterReportPage";
+import FarmerExpertRequestPage from "../pages/farmer/FarmerExpertRequestPage";
+import FarmerScannerPage from "../pages/farmer/FarmerScannerPage";
+import FarmerActivityPage from "../pages/farmer/FarmerActivityPage";
+import FarmerHistoryHubPage from "../pages/farmer/FarmerHistoryHubPage";
+import FarmerActivitiesHistoryPage from "../pages/farmer/FarmerActivitiesHistoryPage";
+import FarmerObservationsHistoryPage from "../pages/farmer/FarmerObservationsHistoryPage";
+import FarmerDisastersHistoryPage from "../pages/farmer/FarmerDisastersHistoryPage";
+import FarmerSyncQueuePage from "../pages/farmer/FarmerSyncQueuePage";
+import MyFarmsPage from "../pages/farmer/MyFarmsPage";
+import AddFarmPage from "../pages/farmer/AddFarmPage";
+import FarmDetailsPage from "../pages/farmer/FarmDetailsPage";
+import TechnicianDashboardPage from "../pages/technician/TechnicianDashboardPage";
+
+// ---------------------------------------------------------------------------
+// Public routes (no authentication required)
+// ---------------------------------------------------------------------------
+const publicRoutes = (
+  <>
+    <Route path="/login" element={<FarmerLoginPage />} />
+    <Route path="/officer/login" element={<OfficerLoginPage />} />
+    {/* Onboarding handles its own Firebase phone auth before registering. */}
+    <Route path="/onboarding" element={<FarmerOnboardingPage />} />
+    {/* Legacy alias kept so existing links to /register still work. */}
+    <Route path="/register" element={<Navigate to="/onboarding" replace />} />
+  </>
+);
+
+// ---------------------------------------------------------------------------
+// Farmer routes (role: FARMER)
+// ---------------------------------------------------------------------------
+const farmerRoutes = (
+  <>
+    <Route path="/farmer" element={<FarmerDashboardPage />} />
+    <Route path="/farmer/chat" element={<FarmerChatPage />} />
+    <Route path="/farmer/observation" element={<FarmerObservationPage />} />
+    <Route path="/farmer/disaster" element={<FarmerDisasterReportPage />} />
+    <Route
+      path="/farmer/expert-request"
+      element={<FarmerExpertRequestPage />}
+    />
+    <Route path="/farmer/scanner" element={<FarmerScannerPage />} />
+    <Route path="/farmer/activity" element={<FarmerActivityPage />} />
+    {/* History Hub + Sub-pages */}
+    <Route path="/farmer/history" element={<FarmerHistoryHubPage />} />
+    <Route path="/farmer/history/activities" element={<FarmerActivitiesHistoryPage />} />
+    <Route path="/farmer/history/observations" element={<FarmerObservationsHistoryPage />} />
+    <Route path="/farmer/history/disasters" element={<FarmerDisastersHistoryPage />} />
+    <Route path="/farmer/history/sync-queue" element={<FarmerSyncQueuePage />} />
+    <Route path="/farmer/farms" element={<MyFarmsPage />} />
+    {/* `/new` must precede the `:farmId` param route so it is not captured. */}
+    <Route path="/farmer/farms/new" element={<AddFarmPage />} />
+    <Route path="/farmer/farms/:farmId" element={<FarmDetailsPage />} />
+  </>
+);
+
+// ---------------------------------------------------------------------------
+// Municipal routes (roles: TECHNICIAN, OFFICER)
+// Technicians and officers share the same municipal portal surface; the
+// dashboard component adapts its content to the signed-in role.
+// ---------------------------------------------------------------------------
+const municipalRoutes = (
+  <>
+    <Route path="/officer/dashboard" element={<TechnicianDashboardPage />} />
+    <Route path="/officer/cases" element={<TechnicianDashboardPage />} />
+    <Route path="/officer/exports" element={<TechnicianDashboardPage />} />
+    {/* Backwards-compatible alias for the previous /technician entry point. */}
+    <Route
+      path="/technician"
+      element={<Navigate to="/officer/dashboard" replace />}
+    />
+  </>
+);
+
+export const AppRouter: React.FC = () => {
+  return (
+    <Routes>
+      {publicRoutes}
+
+      {/* Farmer-only area, wrapped in the shared farm/cycle selection context. */}
+      <Route element={<ProtectedRoute allowedRoles={["FARMER"]} />}>
+        <Route
+          element={
+            <FarmSelectionProvider>
+              <Outlet />
+            </FarmSelectionProvider>
+          }
+        >
+          {farmerRoutes}
+        </Route>
+      </Route>
+
+      {/* Technician/Officer municipal area */}
+      <Route
+        element={<ProtectedRoute allowedRoles={["TECHNICIAN", "OFFICER"]} />}
+      >
+        <Route
+          element={
+            <ErrorBoundary area="Officer Portal">
+              <Outlet />
+            </ErrorBoundary>
+          }
+        >
+          {municipalRoutes}
+        </Route>
+      </Route>
+
+      {/* Unknown paths fall back to the farmer login screen. */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+  );
+};
